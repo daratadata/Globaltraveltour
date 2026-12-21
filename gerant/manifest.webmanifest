@@ -1,0 +1,52 @@
+{
+  "id": "/gerant/",
+  "name": "Gérant Global Travel",
+  "short_name": "Gérant",
+  "description": "Gestion des dossiers, offres et publications.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1F2D36",
+  "theme_color": "#22313B",
+  "icons": [
+    {
+      "src": "../assets/icons/gerant-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "../assets/icons/gerant-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "../assets/icons/gerant-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dossiers",
+      "url": "./#g-demandes",
+      "icons": [
+        {
+          "src": "../assets/icons/gerant-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Saisir un appel",
+      "url": "./#g-nouvelle",
+      "icons": [
+        {
+          "src": "../assets/icons/gerant-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
