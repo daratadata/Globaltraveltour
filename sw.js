@@ -1,5 +1,5 @@
 // Garde l'application disponible sans réseau. Réseau d'abord, copie locale sinon.
-const CACHE = 'gtt-v6';
+const CACHE = 'gtt-v7';
 const FILES = [
   "app/",
   "app/manifest.webmanifest",
