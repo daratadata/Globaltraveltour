@@ -103,3 +103,4 @@ button.call{border:0;background:none;font:600 16px "Instrument Sans",sans-serif;
 .tel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.100fr);gap:12px;align-items:end}@media(max-width:340px){.tel{grid-template-columns:1fr;gap:0}}
 @media(max-width:560px){.tel{grid-template-columns:minmax(0,1fr);gap:0}.trip:has(a.icon){flex-wrap:wrap}.trip:has(a.icon) .what{flex:1 1 100%}.trip:has(a.icon) .rt{flex:1;justify-items:start;text-align:left}}
 .call.gest{background:#D5BC9A;color:#1F2D36!important;border-radius:22px;padding:0 14px}.home .call.gest{background:#D5BC9A}@media(max-width:420px){.call.gest{padding:0}}.gestbtn{margin:0 0 18px;background:#D5BC9A;color:#1F2D36}.gestbtn:hover{background:#E3CDAC}
+.sent{width:84px;height:84px;border-radius:50%;background:#0B6B4B;color:#fff;display:grid;place-items:center;margin:10px 0 18px}.sent .ic{width:44px;height:44px}.urlbox.big{font:800 34px Outfit,sans-serif;letter-spacing:.04em}

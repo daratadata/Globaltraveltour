@@ -68,7 +68,7 @@ create table if not exists public.bookings (
   id                  uuid primary key default gen_random_uuid(),
   ref                 text not null unique,
   user_id             uuid references auth.users(id) on delete set null,
-  source              text not null default 'app' check (source in ('app','telephone')),
+  source              text not null default 'app' check (source in ('app','telephone','invite')),
   offer_id            uuid references public.offers(id) on delete set null,
   status              text not null default 'recue'
                       check (status in ('recue','proposee','acceptee','payee','emise','annulee')),
@@ -180,16 +180,24 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Crée la fiche client à l'inscription
+-- Numéros réservés pour devenir gérant dès la création du compte (une fois chacun)
+create table if not exists public.gerants_prevus (phone text primary key);
+alter table public.gerants_prevus enable row level security;
+
 create or replace function public.on_signup() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_phone text := case when new.email ~ '^[0-9]{8,15}@tel\.' then '+' || split_part(new.email,'@',1) else '' end;
 begin
-  -- Le numéro vient de l'identifiant de connexion, pas de ce que l'application déclare
-  insert into public.profiles (id, full_name, phone, email)
+  insert into public.profiles (id, full_name, phone, email, role)
   values (new.id,
           left(coalesce(new.raw_user_meta_data->>'full_name',''),120),
-          case when new.email ~ '^[0-9]{8,15}@tel\.' then '+' || split_part(new.email,'@',1) else '' end,
-          case when new.email ~ '^[0-9]{8,15}@tel\.' then '' else coalesce(new.email,'') end)
+          v_phone,
+          case when v_phone = '' then coalesce(new.email,'') else '' end,
+          case when v_phone <> '' and exists (select 1 from public.gerants_prevus g where g.phone = v_phone)
+               then 'gerant' else 'client' end)
   on conflict (id) do nothing;
+  delete from public.gerants_prevus where v_phone <> '' and phone = v_phone;
   return new;
 end $$;
 drop trigger if exists gtt_signup on auth.users;
@@ -280,7 +288,14 @@ declare
   v_ret date := nullif(p->>'return_on','')::date;
   v_al  constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 begin
-  if v_uid is null then raise exception 'Connectez-vous pour envoyer une demande.'; end if;
+  -- Sans compte : limites contre les envois en masse
+  if v_uid is null then
+    if (select count(*) from public.bookings where source = 'invite' and created_at > now() - interval '1 hour') >= 30 then
+      raise exception 'Trop de demandes en ce moment. Écrivez à l''agence sur WhatsApp.'; end if;
+    if (select count(*) from public.bookings where source = 'invite' and contact_phone = left(trim(coalesce(p->>'contact_phone','')),40)
+          and created_at > now() - interval '1 day') >= 3 then
+      raise exception 'Vous avez déjà envoyé 3 demandes aujourd''hui. Écrivez à l''agence sur WhatsApp.'; end if;
+  end if;
   if jsonb_typeof(v_pax) <> 'array' then raise exception 'Liste de passagers invalide.'; end if;
   v_n := jsonb_array_length(v_pax);
   if v_n < 1 or v_n > 9 then raise exception 'Une demande compte de 1 à 9 passagers.'; end if;
@@ -311,7 +326,7 @@ begin
       contact_name, contact_phone, contact_email, note, unread_manager)
   values (v_ref,
       case when v_mgr then null else v_uid end,
-      case when v_mgr then 'telephone' else 'app' end,
+      case when v_mgr then 'telephone' when v_uid is null then 'invite' else 'app' end,
       (select id from public.offers where id = nullif(p->>'offer_id','')::uuid),
       p->>'trip_type',
       left(coalesce(p->>'from_code',''),3), left(trim(p->>'from_city'),80),
@@ -331,6 +346,17 @@ begin
          nullif(x->>'birth_date','')::date, coalesce(x->>'sex','')
     from jsonb_array_elements(v_pax) with ordinality t(x,o);
   return v_id;
+end $$;
+
+-- Demande sans compte : renvoie seulement le numéro de dossier, rien d'autre n'est lisible
+create or replace function public.create_guest_booking(p jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  if auth.uid() is not null then raise exception 'Vous êtes connecté : envoyez la demande depuis votre compte.'; end if;
+  if coalesce(p->>'contact_phone','') !~ '^\+[0-9]{8,15}$' then raise exception 'Vérifiez le numéro de téléphone.'; end if;
+  v_id := public.create_booking(p);
+  return (select ref from public.bookings where id = v_id);
 end $$;
 
 create or replace function public.accept_quote(p_quote uuid) returns void
@@ -462,6 +488,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function public.is_manager(), public.owns_booking(uuid), public.create_booking(jsonb),
   public.accept_quote(uuid), public.declare_payment(uuid,text,text), public.cancel_booking(uuid),
   public.mark_read(uuid), public.reset_client_password(uuid,text) to authenticated;
+grant execute on function public.create_guest_booking(jsonb) to anon;
 
 -- ---------- Fichiers ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values

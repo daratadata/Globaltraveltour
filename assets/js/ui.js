@@ -137,6 +137,7 @@ window.AK = window.AK || {};
       if (x.type === 'radio') { if (x.checked) data[x.name] = x.value; }
       else data[x.name] = x.type === 'checkbox' ? x.checked : x.type === 'file' ? x.files[0] || null : x.value.trim();
     }
+    if (e.submitter?.name) data[e.submitter.name] = e.submitter.value;
     if (btn) btn.disabled = true;
     try { await AK.forms[f.dataset.form](data, f); }
     catch (err) { if (er && er.isConnected) { er.textContent = AK.err(err); er.scrollIntoView({ block: 'center' }); } else toast(AK.err(err), true); }

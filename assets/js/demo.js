@@ -67,6 +67,7 @@ AK.demoDriver = function () {
       const b = bk({ ...p, return_on: p.trip_type === 'ar' ? p.return_on : null, offer_id: p.offer_id || null, ref: 'GTT-' + Array.from({ length: 6 }, () => A[Math.random() * A.length | 0]).join(''), user_id: role === 'gerant' ? null : ME, source: role === 'gerant' ? 'telephone' : 'app', status: 'recue', adults: n('adulte'), children: n('enfant'), infants: n('bebe'), passengers: p.passengers.map((x, i) => ({ ...x, id: uid(), position: i })), unread_manager: role !== 'gerant', created_at: ago(0), updated_at: ago(0), events: ev(['recue', 0]) });
       db.bookings.push(b); ping(); return b.id;
     },
+    async createGuestBooking(p) { const was = role; role = 'invite'; const id = await this.createBooking(p); role = was; const b = find(id); b.user_id = null; b.source = 'invite'; b.unread_manager = true; return b.ref; },
     async acceptQuote(id) { const b = db.bookings.find(x => x.quotes.some(y => y.id === id)); b.quotes.forEach(y => { y.selected = y.id === id; if (y.selected) { b.total = y.price; b.currency = y.currency; } }); b.unread_manager = true; touch(b, 'acceptee'); },
     async declarePayment(id, m, r) { const b = find(id); b.payment_method = m; b.payment_reference = r; b.payment_declared_at = new Date().toISOString(); b.unread_manager = true; touch(b); },
     async cancelBooking(id) { const b = find(id); b.unread_manager = true; touch(b, 'annulee'); },

@@ -122,7 +122,7 @@
     if (x.step === 3) return `<main class="wrap"><div class="narrow">${head}<h1>Vérifiez et envoyez</h1>${offer}
       <div class="pass"><div class="legs"><div><b>${esc(U.code(x.from_code, x.from_city))}</b><span>${esc(x.from_city)}</span></div><i>${U.plane}</i><div><b>${esc(U.code(x.to_code, x.to_city))}</b><span>${esc(x.to_city)}</span></div></div><dl><div><dt>Départ</dt><dd>${date(x.depart_on)}</dd></div><div><dt>Retour</dt><dd>${x.trip_type === 'ar' ? date(x.return_on) : 'Aller simple'}</dd></div><div><dt>Passagers</dt><dd>${x.passengers.map(p => esc(p.full_name)).join('<br>')}</dd></div><div><dt>Cabine</dt><dd>${U.CABIN[x.cabin]}</dd></div></dl></div>
       <form data-form="d3"><h2 class="sub">Comment vous joindre ?</h2><label for="cN">Nom complet</label><input id="cN" name="contact_name" required autocomplete="name" value="${esc(x.contact_name)}">${AK.tel.field('cT', x.contact_phone, 'Téléphone ou WhatsApp')}<label for="cE">Adresse courriel (facultatif)</label><input id="cE" name="contact_email" type="email" autocomplete="email" value="${esc(x.contact_email)}"><label for="cO">Précisions (facultatif)</label><textarea id="cO" name="note" rows="3" maxlength="2000" placeholder="Horaires, budget, bagages, assistance…">${esc(x.note)}</textarea>
-      <p class="hint">Cette demande ne vous engage pas. Vous ne payez qu’après avoir accepté une proposition.</p><p class="err" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="stepback">Retour</button><button class="btn grow" type="submit">${u ? 'Envoyer la demande' : 'Continuer vers le compte'}</button></div></form></div></main>`;
+      <p class="hint">Cette demande ne vous engage pas. Vous ne payez qu’après avoir accepté une proposition.</p><p class="err" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="stepback">Retour</button>${u ? '<button class="btn grow" type="submit">Envoyer la demande</button></div>' : `<button class="btn grow" type="submit" name="mode" value="invite">Envoyer sans compte</button></div><p class="hint">Sans compte, l’agence vous répond sur WhatsApp ou par téléphone. Avec un compte, vous suivez aussi le dossier et recevez le billet ici.</p><button class="btn ghost wide" type="submit" name="mode" value="compte">Créer un compte pour suivre</button>`}</form></div></main>`;
     if (u) { x.step = 3; return AK.routes.demande(); }
     return `<main class="wrap">${AK.loginForm(x.signup !== false, 'Votre demande est prête. Le compte sert à suivre votre dossier et à recevoir le billet.')}<p class="center"><button class="link" data-act="toggleAuth">${x.signup !== false ? 'J’ai déjà un compte' : 'Créer un compte'}</button></p><p class="center"><button class="link" data-act="stepback">Revenir à la demande</button></p></main>`;
   };
@@ -145,7 +145,25 @@
     AK.draft = blank(); try { localStorage.removeItem(KEY); } catch {}
     U.toast('Demande envoyée.'); AK.go('voyage-' + id);
   };
-  AK.forms.d3 = async d => { d.contact_phone = AK.tel.read(d); Object.assign(D(), d); keepDraft(); if (AK.S.user) return send(); D().step = 4; keepDraft(); await AK.refresh(); scrollTo({ top: 0, behavior: 'instant' }); };
+  AK.forms.d3 = async ({ mode, ...d }) => { d.contact_phone = AK.tel.read(d); Object.assign(D(), d); keepDraft(); if (AK.S.user) return send(); if (mode === 'invite') return sendGuest(); D().step = 4; keepDraft(); await AK.refresh(); scrollTo({ top: 0, behavior: 'instant' }); };
+  // ---- Sans compte ----
+  const GK = 'gtt-sans-compte';
+  const guests = () => { try { return JSON.parse(localStorage.getItem(GK) || '[]'); } catch { return []; } };
+  const sendGuest = async () => {
+    const { step, signup, offer_label, adulte, enfant, bebe, ...p } = D();
+    const ref = await AK.store.createGuestBooking(p);
+    try { localStorage.setItem(GK, JSON.stringify([{ ref, from: p.from_city, to: p.to_city, dep: p.depart_on, phone: p.contact_phone, at: new Date().toISOString() }, ...guests()].slice(0, 10))); } catch {}
+    AK.draft = blank(); try { localStorage.removeItem(KEY); } catch {}
+    AK.go('envoyee-' + ref);
+  };
+  const guestList = () => { const l = guests(); return l.length ? `<section class="card"><h2>Demandes envoyées sans compte</h2><ul class="plain">${l.map(g => `<li><b>${esc(g.ref)} : ${esc(g.from)} vers ${esc(g.to)}</b><small>Départ le ${date(g.dep)}. L’agence vous répond sur WhatsApp.</small></li>`).join('')}</ul></section>` : ''; };
+  AK.routes.envoyee = async ref => {
+    const g = guests().find(x => x.ref === ref), n = U.waNumber(AK.S.settings.whatsapp);
+    return `<main class="wrap"><div class="narrow"><div class="sent">${icon('check')}</div><h1>Demande envoyée</h1><p class="lead">Notez votre numéro de dossier :</p><p class="urlbox big">${esc(ref)}</p>
+      <p>L’agence prépare un prix et vous répond sur WhatsApp ou par téléphone${g ? ` au <b>${esc(AK.tel.show(g.phone))}</b>` : ''}. Vous ne payez qu’après avoir accepté une proposition.</p>
+      ${n ? `<a class="btn wide waBtn" href="${esc(U.waLink(n, `Bonjour, je viens d’envoyer la demande ${ref}${g ? ` (${g.from} vers ${g.to})` : ''}.`))}" target="_blank" rel="noopener">${icon('chat')}Écrire à l’agence sur WhatsApp</a>` : ''}
+      <h2>Suivre le dossier dans l’application ?</h2><p>Créez un compte avec le même numéro. L’agence pourra y relier cette demande.</p><a class="btn ghost wide" href="#compte">Créer un compte</a><p class="center"><a href="#accueil">Retour à l’accueil</a></p></div></main>`;
+  };
   AK.acts.toggleAuth = () => { D().signup = D().signup === false; AK.refresh(); };
   AK.pending = () => location.hash.startsWith('#demande') && D().step === 4;
   AK.afterLogin = async pend => { if (pend) { D().step = 3; keepDraft(); await send(); } else AK.refresh(); };
@@ -158,7 +176,7 @@
   const tripRow = b => `<a class="trip ${b.unread_client ? 'new' : ''}" href="#voyage-${esc(b.id)}"><span class="codes"><b>${esc(U.code(b.from_code, b.from_city))}</b>${U.plane}<b>${esc(U.code(b.to_code, b.to_city))}</b></span><span class="what"><b>${U.STATUS[b.status].client}</b><small>${date(b.depart_on)}, ${U.pax(b)}</small></span>${b.unread_client ? '<em>Nouveau</em>' : ''}</a>`;
   const needLogin = (signup, t) => `<main class="wrap">${AK.loginForm(signup, t)}<p class="center"><button class="link" data-act="toggleAuth">${signup ? 'J’ai déjà un compte' : 'Créer un compte'}</button>${signup ? '' : '<br><button class="link" data-act="forgot">Mot de passe oublié</button>'}</p></main>`;
   AK.routes.voyages = async () => {
-    if (!AK.S.user) return needLogin(D().signup === true, 'Retrouvez vos demandes, vos paiements et vos billets.');
+    if (!AK.S.user) return needLogin(D().signup === true, 'Retrouvez vos demandes, vos paiements et vos billets.').replace('</main>', guestList() + '</main>');
     const l = await AK.store.bookings(), old = b => b.status === 'annulee' || (b.return_on || b.depart_on) < U.today(), now = l.filter(b => !old(b)), past = l.filter(old);
     return `<main class="wrap"><div class="head"><h1>Mes voyages</h1><a class="btn" href="#demande">Nouvelle demande</a></div>${now.length ? now.map(tripRow).join('') : '<div class="empty"><p>Aucun voyage en cours. Votre prochaine demande s’affichera ici.</p></div>'}${past.length ? `<h2>Terminés ou annulés</h2>${past.map(tripRow).join('')}` : ''}</main>`;
   };

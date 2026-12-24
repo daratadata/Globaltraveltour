@@ -70,6 +70,7 @@ AK.supaDriver = function (cfg) {
       return { ...b.data, passengers: ok(p), quotes: ok(q), messages: ok(m), documents: ok(d), events: ok(e), notes: ok(n)?.body || '' };
     }),
     createBooking: async p => ok(await sb.rpc('create_booking', { p })),
+    createGuestBooking: async p => ok(await sb.rpc('create_guest_booking', { p })),
     acceptQuote: async id => ok(await sb.rpc('accept_quote', { p_quote: id })),
     declarePayment: async (id, m, r) => ok(await sb.rpc('declare_payment', { p_booking: id, p_method: m, p_reference: r })),
     cancelBooking: async id => ok(await sb.rpc('cancel_booking', { p_booking: id })),
